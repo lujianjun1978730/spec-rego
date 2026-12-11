@@ -24,6 +24,7 @@ export class Env {
     this.declared = new Set();
     this.errors = [];
     this.buckets = null;
+    this.bucketStack = [];
     this.isolated = false;
     this.shared = shared ?? { callTypes: new Map(), comprTypes: new Map(), checkedRefs: new Set() };
   }
@@ -59,16 +60,15 @@ export class Env {
   }
 
   beginLiteral() {
+    this.bucketStack.push(this.buckets);
     this.buckets = { closure: [], ref: [], expr: [] };
   }
-
   endLiteral() {
     const b = this.buckets;
-    this.buckets = null;
+    this.buckets = this.bucketStack.pop() ?? null;
     const explained = b.closure.length > 0 || b.ref.length > 0;
     this.errors.push(...b.closure, ...b.ref, ...b.expr.filter((e) => !(explained && e.nilCaused)));
   }
-
   exprError(e) {
     this.buckets.expr.push(e);
   }
@@ -294,6 +294,7 @@ const targetHeadKey = (target) => `v:${target.head.name}`;
 
 function jsonKeyable(v) {
   if (v === null || typeof v === 'string' || typeof v === 'boolean' || typeName(v) === 'number') return true;
-  return Array.isArray(v) ? v.every(jsonKeyable) : v.entries().every(([k, val]) => jsonKeyable(k) && jsonKeyable(val));
+  if (Array.isArray(v)) return v.every(jsonKeyable);
+  return typeName(v) === 'set' ? v.values().every(jsonKeyable) : v.entries().every(([k, val]) => jsonKeyable(k) && jsonKeyable(val));
 }
 
