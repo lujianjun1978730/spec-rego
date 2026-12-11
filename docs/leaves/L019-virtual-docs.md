@@ -26,6 +26,10 @@ dynamic dispatch. Weight 5, layer `eval`, parents L007-complete, L009-partial-se
   and a rule that defines nothing binds no key.
 - A segment that is itself a ref or a call is evaluated as any term, once per value it takes, so the package or
   rule a ref names may be chosen by the documents it reads: `data.test[data.cfg.k]`, `data[input.k].p`.
+- A `with data.… as …` replacement shadows the rules at and below the replaced ref: an interceptor on `With`
+  literals records each replaced path in the derived context's overrides, the walk reads only the replacement
+  there, and a replacement below a rule node stands in that node's value at its own path. Real base keys never
+  shadow; they merge under the extent as above.
 
 ## Notes
 

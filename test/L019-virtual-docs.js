@@ -115,6 +115,33 @@ test('set and complete values are walked into, undefined refs stay undefined', (
   assert.equal(run(modules, 'data.test.q.n.deeper = x'), '[]');
 });
 
+test('a with replacement shadows the rules at and below the replaced ref', () => {
+  const modules = ['package generated\nq["a"] := 1\nq["b"] := 2\np[x] := y if { data.generated.q[x] = y with data.generated.q as {"a": 3, "c": 4} }'];
+  assert.equal(run(modules, 'data.generated.p = x'), bound('data.generated.p = x', '{"x":{"a":3,"c":4}}'));
+  const plain = ['package generated\nq["a"] := 1\nq["b"] := 2'];
+  assert.deepEqual(rows(run(plain, 'data.generated.q[x] = y with data.generated.q as {"a": 3, "c": 4}')), [
+    { x: 'a', y: 3 },
+    { x: 'c', y: 4 },
+  ]);
+  assert.equal(
+    run(plain, 'data.generated.q.b = y with data.generated.q as {"a": 3, "c": 4}'),
+    '[]',
+  );
+  assert.equal(
+    run(plain, 'data.generated = x with data.generated as {"z": 9}'),
+    bound('data.generated = x with data.generated as {"z": 9}', '{"x":{"z":9}}'),
+  );
+  assert.equal(
+    run(plain, 'data.generated.q = x with data.generated.q.a as 99'),
+    bound('data.generated.q = x with data.generated.q.a as 99', '{"x":{"a":99,"b":2}}'),
+  );
+  assert.deepEqual(rows(run(plain, 'data.generated.q[x] = y', { data: '{"generated":{"q":{"c":4}}}' })), [
+    { x: 'a', y: 1 },
+    { x: 'b', y: 2 },
+    { x: 'c', y: 4 },
+  ]);
+});
+
 test('rules read virtual documents of their own and other packages', () => {
   const modules = [
     'package test\np := data.test.q + 1\nq := 10\nr := data.other',
