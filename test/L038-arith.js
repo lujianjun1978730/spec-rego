@@ -102,3 +102,16 @@ test('the builtins answer through the output argument too', () => {
   assert.equal(run('minus({1,2},{2},x)'), '[{"bindings":{"x":[1]},"expressions":[{"text":"minus({1,2},{2},x)","value":true}]}]');
   assert.equal(run('x := 1+2*3'), '[{"bindings":{"x":7},"expressions":[{"text":"x := 1+2*3","value":true}]}]');
 });
+
+test('division prints as OPA big.Float text, not as a double', () => {
+  assert.equal(run('x := 1/3'), '[{\"bindings\":{\"x\":0.33333333333333333334},\"expressions\":[{\"text\":\"x := 1/3\",\"value\":true}]}]');
+  assert.equal(run('x := 2/3'), '[{\"bindings\":{\"x\":0.6666666666666666667},\"expressions\":[{\"text\":\"x := 2/3\",\"value\":true}]}]');
+  assert.equal(run('x := 10/3'), '[{\"bindings\":{\"x\":3.3333333333333333333},\"expressions\":[{\"text\":\"x := 10/3\",\"value\":true}]}]');
+  assert.equal(run('x := 1e100/3'), '[{\"bindings\":{\"x\":3333333333333333333300000000000000000000000000000000000000000000000000000000000000000000000000000000},\"expressions\":[{\"text\":\"x := 1e100/3\",\"value\":true}]}]');
+});
+
+test('set difference over refs and nested sets', () => {
+  assert.equal(run('x := {1,2,3,4}-{1,3}'), '[{\"bindings\":{\"x\":[2,4]},\"expressions\":[{\"text\":\"x := {1,2,3,4}-{1,3}\",\"value\":true}]}]');
+  assert.equal(run('x := {{1,2},{3}}-{{3}}'), '[{\"bindings\":{\"x\":[[1,2]]},\"expressions\":[{\"text\":\"x := {{1,2},{3}}-{{3}}\",\"value\":true}]}]');
+  assert.equal(run('x := input.a-{2}', { input: '{"a":[1,2,3]}' }), '[]');
+});
