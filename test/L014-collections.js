@@ -63,6 +63,28 @@ test('object terms take any value as a key, first spelling with the last value',
   assert.equal(run('{"a": input.zzz}'), '[]');
 });
 
+test('of two entries with the same static key only the last value is evaluated', () => {
+  // OPA settles equal static keys before evaluation: the dropped value's refs bind nothing.
+  assert.equal(
+    run('x := {1: input.a[i], 1: input.a[j]}'),
+    '[{"bindings":{"j":0,"x":{"1":5}},"expressions":[{"text":"x := {1: input.a[i], 1: input.a[j]}","value":true}]},'
+    + '{"bindings":{"j":1,"x":{"1":6}},"expressions":[{"text":"x := {1: input.a[i], 1: input.a[j]}","value":true}]},'
+    + '{"bindings":{"j":2,"x":{"1":7}},"expressions":[{"text":"x := {1: input.a[i], 1: input.a[j]}","value":true}]}]',
+  );
+  assert.equal(
+    run('x := {[1,2]: input.a[i], [1.0,2]: input.a[j]}'),
+    '[{"bindings":{"j":0,"x":{"[1,2]":5}},"expressions":[{"text":"x := {[1,2]: input.a[i], [1.0,2]: input.a[j]}","value":true}]},'
+    + '{"bindings":{"j":1,"x":{"[1,2]":6}},"expressions":[{"text":"x := {[1,2]: input.a[i], [1.0,2]: input.a[j]}","value":true}]},'
+    + '{"bindings":{"j":2,"x":{"[1,2]":7}},"expressions":[{"text":"x := {[1,2]: input.a[i], [1.0,2]: input.a[j]}","value":true}]}]',
+  );
+  assert.equal(run('{1: input.zzz, 1: 2}'), '[{"expressions":[{"text":"{1: input.zzz, 1: 2}","value":{"1":2}}]}]');
+  assert.equal(run('{1: 2, 1: input.zzz}'), '[]');
+  assert.equal(
+    run('x := {1.0: input.a[i], 1: 9}'),
+    '[{"bindings":{"x":{"1.0":9}},"expressions":[{"text":"x := {1.0: input.a[i], 1: 9}","value":true}]}]',
+  );
+});
+
 test('object keys bind through refs in the same term', () => {
   assert.equal(
     run('x := {k: input.o[k]}'),

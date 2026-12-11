@@ -5,7 +5,7 @@
 import { evaluate, intercept } from '../core/eval.js';
 import { defineNode, defineSyntax, syntaxOf } from '../core/registry.js';
 import { INFIX, TERM_POWER } from '../core/syntax.js';
-import { arrayOf, compare, compareStrings, objectOf, setOf } from '../core/value.js';
+import { arrayOf, compare, compareStrings, keyOf, objectOf, setOf } from '../core/value.js';
 
 // OPA's order of terms: scalars by value, then variables by name, calls, refs by head and path, then the
 // composite terms element by element; a set's or object's parts are taken in this order first. Equal terms
@@ -99,8 +99,60 @@ function* evalSetTerm(node, env) {
   for (const [vals, e] of evalSteps(steps, env, steps.map((_, i) => i), [])) yield [setOf(vals), e];
 }
 
+// The value of a term that needs no evaluation (a scalar, or a collection of such terms), or undefined when
+// the term mentions a variable, a ref or a call. No Rego value is undefined, so it marks "not static".
+function staticValue(term) {
+  switch (term.kind) {
+    case 'Scalar': return term.value;
+    case 'ArrayTerm': {
+      const vals = term.items.map(staticValue);
+      return vals.includes(undefined) ? undefined : arrayOf(vals);
+    }
+    case 'SetTerm': {
+      const vals = term.items.map(staticValue);
+      return vals.includes(undefined) ? undefined : setOf(vals);
+    }
+    case 'ObjectTerm': {
+      const pairs = [];
+      for (const [k, v] of term.entries) {
+        const kv = staticValue(k);
+        const vv = staticValue(v);
+        if (kv === undefined || vv === undefined) return undefined;
+        pairs.push([kv, vv]);
+      }
+      return objectOf(pairs);
+    }
+    default: return undefined;
+  }
+}
+
+// OPA builds an object term's entries into an object before evaluating anything, so of two entries whose
+// keys are the same static value only one survives — the first key's spelling with the last entry's value —
+// and the dropped entries' values are never evaluated (their refs bind nothing). Entries with non-static
+// keys are all kept; equal keys among those are settled at construction, as before.
+function dedupeStaticKeys(entries) {
+  const out = [];
+  const at = new Map();
+  for (const [k, v] of entries) {
+    const kv = staticValue(k);
+    if (kv === undefined) {
+      out.push([k, v]);
+      continue;
+    }
+    const id = keyOf(kv);
+    const idx = at.get(id);
+    if (idx === undefined) {
+      at.set(id, out.length);
+      out.push([k, v]);
+    } else {
+      out[idx] = [out[idx][0], v];
+    }
+  }
+  return out;
+}
+
 function* evalObjectTerm(node, env) {
-  const steps = sortedEntries(node.entries).flatMap(([k, v]) => [(env) => evaluate(k, env), (env) => evaluate(v, env)]);
+  const steps = sortedEntries(dedupeStaticKeys(node.entries)).flatMap(([k, v]) => [(env) => evaluate(k, env), (env) => evaluate(v, env)]);
   for (const [flat, e] of evalSteps(steps, env, steps.map((_, i) => i), [])) {
     const pairs = [];
     for (let i = 0; i < flat.length; i += 2) pairs.push([flat[i], flat[i + 1]]);
