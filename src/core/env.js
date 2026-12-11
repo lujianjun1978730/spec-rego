@@ -17,8 +17,8 @@ class RuleCache {
 
   has(rs) {
     if (this.#store.has(rs)) return true;
-    if (rs !== null && typeof rs === 'object' && rs.kind === 'set') {
-      const entry = ruleOf('set');
+    if (rs !== null && typeof rs === 'object' && (rs.kind === 'set' || rs.kind === 'complete')) {
+      const entry = ruleOf(rs.kind);
       if (entry !== null && typeof entry === 'object' && typeof entry.value === 'function') {
         const val = entry.value(rs, this.#ctx);
         this.#store.set(rs, val);
